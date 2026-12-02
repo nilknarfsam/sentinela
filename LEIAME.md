@@ -119,6 +119,22 @@ O build salva o MSI em `Sentinela.Instalador\bin\x64\Release\Sentinela.Instalado
 
 Para remover a versão MSI, use **Configurações → Aplicativos → Sentinela → Desinstalar**. A desinstalação remove as tarefas, o atalho, os menus de clique direito e os arquivos do programa.
 
+## Publicar uma versão
+
+Para publicar um novo release no GitHub (acionado pelo workflow `.github/workflows/publicar.yml`):
+
+1. Atualize `<Version>` em `Sentinela/Sentinela.csproj` para a nova versão (por exemplo, `1.7.1`).
+2. Adicione a seção correspondente em `CHANGELOG.md` começando com `## [1.7.1]`.
+3. Faça o commit na `main` e envie: `git push origin main`. O workflow recusa versão estável cuja tag não esteja num commit da `main`.
+4. Crie e envie a tag (tags com hífen, como `v1.7.1-teste`, são publicadas como *pre-release* e podem sair de qualquer branch):
+   ```
+   git tag v1.7.1
+   git push origin v1.7.1
+   ```
+5. Depois de um teste com tag de *pre-release*, apague o release e a tag de teste no GitHub.
+
+O link fixo para baixar a versão estável mais recente é `https://github.com/nilknarfsam/sentinela/releases/latest/download/Sentinela.Instalador.msi`. O arquivo `SHA256SUMS` com a soma SHA-256 do instalador é publicado junto no mesmo release.
+
 ## Teste sem abrir a janela
 ```
 Sentinela.exe --captura tela.png --aba inicio|seguranca|desempenho|varredura|ameacas|historico|limpeza|limpeza-windows|inicializacao|ajustes|ajustes-sobre
