@@ -28,7 +28,8 @@
       </Files>
     </Feature>
 
-    <CustomAction Id="FecharSentinela" Directory="System64Folder" ExeCommand="&quot;[System64Folder]taskkill.exe&quot; /F /T /IM Sentinela.exe"
+    <!-- Sem /T: o msiexec iniciado pelo botão "Atualizar agora" é filho do Sentinela e seria encerrado junto. -->
+    <CustomAction Id="FecharSentinela" Directory="System64Folder" ExeCommand="&quot;[System64Folder]taskkill.exe&quot; /F /IM Sentinela.exe"
                   Execute="immediate" Return="ignore" />
     <CustomAction Id="CriarTarefas" FileRef="SentinelaExe" ExeCommand="--instalar-tarefas --sid [UserSID]"
                   Execute="deferred" Impersonate="no" Return="check" />

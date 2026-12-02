@@ -201,6 +201,8 @@ Siga **todas** as regras da seção 6 do `AGENTS.md`. Resumo técnico:
   Sandbox detecta, baixa, confere e atualiza. Com o `SHA256SUMS` adulterado, ela
   recusa.
 
+**Acompanhamento (02/12/2026, v1.8.0):** etapa implementada no código na branch `fase-8/8.5-atualizador` (serviço `Atualizador`, configurações, UI em Ajustes/Início/bandeja, versão 1.8.0, privacidade e testes unitários com handler simulado). Falta o aceite prático com o release de teste no Sandbox.
+
 ## 8.6 Privacidade e LEIAME público
 - Texto curto, na tela "Sobre e ajuda", no LEIAME e na
   página do site:

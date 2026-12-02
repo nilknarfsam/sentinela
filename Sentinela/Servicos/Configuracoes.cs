@@ -89,6 +89,9 @@ public sealed class Configuracoes
     public bool VarreduraSemanalLigada { get; set; } = true;
     public DateTime? UltimaTentativaVarreduraSemanal { get; set; }
     public DateTime? UltimoRelatorioAvisado { get; set; }
+    public bool ProcurarAtualizacoes { get; set; } = true;
+    public DateTime? UltimaConsultaAtualizacao { get; set; }
+    public string? UltimaVersaoAvisada { get; set; }
 
     public static Configuracoes Atual { get; } = Carregar();
 

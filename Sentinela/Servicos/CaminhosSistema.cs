@@ -15,5 +15,6 @@ internal static class CaminhosSistema
     public static string SchTasks => Path.Combine(Environment.SystemDirectory, "schtasks.exe");
     public static string TaskMgr => Path.Combine(Environment.SystemDirectory, "taskmgr.exe");
     public static string Cmd => Path.Combine(Environment.SystemDirectory, "cmd.exe");
+    public static string MsiExec => Path.Combine(Environment.SystemDirectory, "msiexec.exe");
     public static string Explorer => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
 }

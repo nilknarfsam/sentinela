@@ -11,7 +11,7 @@
               <TabItem Header="Geral">
                <Grid Margin="4">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                 <Border Style="{StaticResource CartaoBorda}" Grid.ColumnSpan="2">
                     <StackPanel>
                         <TextBlock Text="Iniciar com o Windows" Style="{StaticResource Subtitulo}" Margin="0,0,0,10"/>
@@ -34,6 +34,27 @@
                             <TextBlock Text="Avisar também quando tudo der certo (varredura limpa, assinaturas atualizadas)"/>
                         </CheckBox>
                         <TextBlock Text="Avisos de ameaça e de proteção desligada sempre aparecem." Style="{StaticResource Fraco}" Margin="0,10,0,0"/>
+                    </StackPanel>
+                </Border>
+                <Border x:Name="CartaoAtualizacoes" Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource CartaoBorda}">
+                    <StackPanel>
+                        <TextBlock Text="Atualizações" Style="{StaticResource Subtitulo}" Margin="0,0,0,10"/>
+                        <CheckBox x:Name="ChkProcurarAtualizacoes" Content="Procurar atualizações automaticamente (uma vez por dia)" Click="ProcurarAtualizacoes_Click"/>
+                        <TextBlock Text="O Sentinela só instala depois do seu clique. O arquivo é baixado do GitHub do projeto e conferido antes de instalar." Style="{StaticResource Fraco}" Margin="0,8,0,12"/>
+                        <WrapPanel Margin="0,0,0,8">
+                            <Button x:Name="BtnProcurarAtualizacao" Content="Procurar atualizações agora" Click="ProcurarAtualizacaoAgora_Click" Margin="0,0,8,4"/>
+                            <Button x:Name="BtnAtualizarAgora" Style="{StaticResource BotaoPrincipal}" Content="Atualizar agora" Click="AtualizarAgora_Click" Visibility="Collapsed" Margin="0,0,0,4"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="TxtEstadoAtualizacao"/>
+                        <TextBlock x:Name="TxtAvisoAdminAtualizacao" Text="Abra como administrador para atualizar." Foreground="{StaticResource Ambar}" Visibility="Collapsed" Margin="0,6,0,0"/>
+                        <ProgressBar x:Name="BarraProgressoAtualizacao" Maximum="100" Visibility="Collapsed" Margin="0,10,0,0"/>
+                        <TextBlock x:Name="TxtProgressoAtualizacao" Style="{StaticResource Fraco}" Visibility="Collapsed" Margin="0,6,0,0"/>
+                        <Border x:Name="PainelNotasAtualizacao" Visibility="Collapsed" Background="{StaticResource Fundo}" BorderBrush="{StaticResource Borda}" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,10,0,0">
+                            <StackPanel>
+                                <TextBlock Text="O que mudou nesta versão" Style="{StaticResource Subtitulo}" Margin="0,0,0,6"/>
+                                <TextBlock x:Name="TxtNotasAtualizacao" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </Border>
                </Grid>
@@ -76,7 +97,7 @@
               <TabItem x:Name="AbaSobreAjuda" Header="Sobre e ajuda">
                <Grid Margin="4">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="1.05*"/><ColumnDefinition Width="0.95*"/></Grid.ColumnDefinitions>
-                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                 <Border Style="{StaticResource CartaoBorda}">
                     <StackPanel>
                         <TextBlock Text="Sentinela" Style="{StaticResource Titulo}" Margin="0,0,0,4"/>
@@ -96,7 +117,7 @@
                         <TextBlock Text="Outros recursos" Style="{StaticResource Subtitulo}" Margin="0,0,0,8"/>
                         <TextBlock Text="Página do Sentinela — em breve." Style="{StaticResource Fraco}" Margin="0,0,0,6"/>
                         <TextBlock Text="Relatar um problema — em breve." Style="{StaticResource Fraco}" Margin="0,0,0,6"/>
-                        <TextBlock Text="Privacidade — informações detalhadas em breve." Style="{StaticResource Fraco}"/>
+                        <TextBlock Text="Privacidade — nenhum dado seu é enviado. A única conexão é a consulta de versão nova no GitHub, uma vez por dia, que pode ser desligada nos Ajustes." Style="{StaticResource Fraco}"/>
                     </StackPanel>
                 </Border>
                 <Border Grid.Column="1" Style="{StaticResource CartaoBorda}">

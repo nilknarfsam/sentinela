@@ -185,3 +185,31 @@ Franklin (fora do repositório).
 - O Windows confere a assinatura do MSI (`SOFTWARE RESTRICTION POLICY`) e,
   sem internet no Sandbox, espera o tempo limite. Acontece só porque o MSI não
   é assinado. Some quando houver certificado (previsto para depois da 2.0.0).
+
+---
+
+## C4 — Teste prático do MSI 1.8.0 no Windows Sandbox (02/12/2026)
+
+**Resultado geral:** **aprovado, 0 falhas.** Roteiro automático na Área
+Restrita (Windows 11 26100, sem .NET), rodado pelo Franklin como
+administrador, com os MSIs 1.8.0 e 1.8.1 (este só para teste, gerado com
+`-p:Version=1.8.1`) do commit `3c86b44` (PR #9).
+
+- **Instalar 1.8.0 (`/passive`):** pasta em Program Files protegida, tarefas
+  `Sentinela` e `Sentinela-Abrir`, registro, clique direito, atalho, uma única
+  entrada em Aplicativos, abriu sozinho no fim, abriu pelo atalho.
+- **Atualizar para 1.8.1 (`/qn`) com o Sentinela aberto:** fechou e trocou,
+  configurações preservadas, nada duplicado.
+- **Voltar para 1.8.0:** recusado (1603), com a mensagem de versão mais nova.
+- **Desinstalar (`/qn`) com o Sentinela aberto:** não sobrou pasta, tarefa,
+  registro, atalho, entrada nem processo; dados do usuário ficaram, como avisado.
+
+Com isso ficam confirmados na prática: **C1.2** (o MSI fecha o Sentinela
+antigo), **C2.3** (atalho roda a tarefa sem elevar), **C2.5** (não sobra
+tarefa) e **C3.1** (ordem do `FecharSentinela`). A 2,5 min de espera do C3.2
+apareceu de novo, como esperado.
+
+**Ainda sem teste prático:** o botão "Atualizar agora" de ponta a ponta. Só dá
+depois que a 1.8.0 estiver publicada: instalar a 1.8.0, publicar a 1.8.1 e
+atualizar pelo botão (conferir também `%ProgramData%\Sentinela\Atualizacoes`
+com dono Administradores).

@@ -31,6 +31,25 @@ public class PacoteInstaladorTestes
             (string?)pacote.Element(ns + "MajorUpgrade")!.Attribute("Schedule"));
     }
 
+    [Fact]
+    public void FecharSentinela_NaoUsaOpcaoArvoreParaNaoEncerrarMsiexecFilho()
+    {
+        var caminhoPacote = LocalizarPacote();
+        var documento = XDocument.Load(caminhoPacote);
+        XNamespace ns = "http://wixtoolset.org/schemas/v4/wxs";
+
+        var acao = documento.Descendants(ns + "CustomAction")
+            .Single(elemento => (string?)elemento.Attribute("Id") == "FecharSentinela");
+        var comando = (string?)acao.Attribute("ExeCommand");
+
+        Assert.NotNull(comando);
+        Assert.Equal("\"[System64Folder]taskkill.exe\" /F /IM Sentinela.exe", comando);
+        var tokens = comando!.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        Assert.DoesNotContain(tokens, t =>
+            string.Equals(t, "/T", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(t, "-T", StringComparison.OrdinalIgnoreCase));
+    }
+
     private static string LocalizarPacote()
     {
         var diretorio = new DirectoryInfo(AppContext.BaseDirectory);

@@ -46,10 +46,12 @@ public partial class MainWindow : Window
 
         PaginaInicio.PediuSeguranca += () => IrPara("seguranca");
         PaginaInicio.PediuDesempenho += () => IrPara("desempenho");
+        PaginaInicio.PediuAtualizacao += IrParaAtualizacoes;
         PaginaInicio.PediuVarredura += tipo => IniciarVarredura(tipo);
         PaginaInicio.PediuAtualizarStatus += AtualizarStatusAposOperacao;
         PaginaVarredura.VarreduraTerminou += AtualizarStatusAposOperacao;
         PaginaLimpeza.EspacoMudou += PaginaInicio.AtualizarDiscos;
+        PaginaAjustes.ResultadoAtualizacaoMudou += r => PaginaInicio.MostrarAtualizacao(r);
 
         PaginaInicio.SistemaAtualizado += (cpu, memoria) =>
         {
@@ -177,6 +179,11 @@ public partial class MainWindow : Window
 
     public void IrPara(string aba)
     {
+        if (aba.Equals("ajustes-atualizacoes", StringComparison.OrdinalIgnoreCase))
+        {
+            IrParaAtualizacoes();
+            return;
+        }
         var menu = aba.ToLowerInvariant() switch
         {
             "inicio" => MenuInicio,
@@ -192,6 +199,18 @@ public partial class MainWindow : Window
             _ => null
         };
         if (menu != null) menu.IsChecked = true;
+    }
+
+    public void IrParaAtualizacoes()
+    {
+        MenuAjustes.IsChecked = true;
+        PaginaAjustes.SelecionarSecaoAtualizacoes();
+    }
+
+    public void MostrarAtualizacaoDisponivel(ResultadoConsultaAtualizacao resultado)
+    {
+        PaginaInicio.MostrarAtualizacao(resultado);
+        PaginaAjustes.AplicarResultadoConsulta(resultado);
     }
 
     private int _contadorDiscos;
@@ -307,6 +326,7 @@ public partial class MainWindow : Window
         _timerDefender.Stop();
         _timerEventosDefender.Stop();
         PaginaVarredura.Cancelar();
+        PaginaAjustes.CancelarAtualizacao();
         base.OnClosing(e);
     }
 

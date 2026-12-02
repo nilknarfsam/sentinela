@@ -39,7 +39,7 @@ Requisitos: Windows 10 ou 11, 64 bits.
 - **Guarda:** configurações, diário, notas e a lista de referência das
   exclusões do Defender (que pode ter caminhos de pastas suas), **só no seu
   PC**, em `%LOCALAPPDATA%\Sentinela`.
-- **Envia:** **nada.** Não tem telemetria, conta nem anúncios.
+- **Envia:** **nada.** A única conexão é a consulta de versão nova no GitHub, uma vez por dia, que pode ser desligada nos Ajustes. Nenhum dado seu é enviado. Não tem telemetria, conta nem anúncios.
 
 ## Licença
 Sentinela. Copyright (C) 2026 Franklin Carvalho.
@@ -75,7 +75,7 @@ Quer contribuir? Veja o [CONTRIBUTING.md](CONTRIBUTING.md).
 - **Histórico:** eventos do Defender e do Sentinela dos últimos 30 dias, com filtros.
 - **Otimização:** limpa temporários (só arquivos com mais de 24 h), o cache do Windows Update, os relatórios de erro e a Lixeira, sempre com confirmação.
 - **Inicialização:** mostra o que abre com o Windows. Permite ligar ou desligar itens compatíveis com confirmação, mostra tarefas e serviços de terceiros e avisa quando surge um item novo.
-- **Ajustes:** iniciar com o Windows, manter na bandeja ao fechar, avisos de rotina, diário e versão.
+- **Ajustes:** iniciar com o Windows, manter na bandeja ao fechar, avisos de rotina, atualização do programa (em **Geral**), diário e versão.
 
 O Sentinela **nunca desliga nem muda** configurações de segurança do Defender.
 
