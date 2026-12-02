@@ -1,6 +1,6 @@
 # Histórico de mudanças
 
-## [1.8.0] — Em preparação
+## [1.8.0] — 02/12/2026
 ### Novo
 - **Atualização automática dentro do app:** o Sentinela consulta o GitHub oficial do projeto no máximo uma vez por dia para saber se saiu versão nova. Nos **Ajustes → Geral**, é possível ligar ou desligar essa consulta e procurar atualizações na hora.
 - Quando há uma versão nova disponível, aparece um cartão discreto no **Início**, as notas da versão em texto simples nos **Ajustes** e um aviso único na bandeja do sistema.
