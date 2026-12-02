@@ -33,6 +33,17 @@
                 </Grid>
             </Border>
 
+            <Border x:Name="CartaoAtualizacao" Visibility="Collapsed" Style="{StaticResource CartaoBorda}" Margin="0,0,12,12">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Ver" Click="VerAtualizacao_Click" VerticalAlignment="Center" Margin="16,0,0,0"/>
+                    <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icone}" Text="&#xE895;" Foreground="{StaticResource Destaque}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="TxtAtualizacaoTitulo" Style="{StaticResource Subtitulo}"/>
+                        <TextBlock x:Name="TxtAtualizacaoDetalhe" Text="Clique em Ver para conferir as novidades e atualizar." Style="{StaticResource Fraco}" Margin="0,2,0,0"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
             <TextBlock x:Name="TxtTituloProtecao" Text="Proteção do Defender" Style="{StaticResource Subtitulo}" Margin="2,8,0,10"/>
             <UniformGrid x:Name="GradeProtecao" Columns="3"/>
 

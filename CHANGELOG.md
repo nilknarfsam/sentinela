@@ -1,5 +1,12 @@
 # Histórico de mudanças
 
+## [1.8.0] — Em preparação
+### Novo
+- **Atualização automática dentro do app:** o Sentinela consulta o GitHub oficial do projeto no máximo uma vez por dia para saber se saiu versão nova. Nos **Ajustes → Geral**, é possível ligar ou desligar essa consulta e procurar atualizações na hora.
+- Quando há uma versão nova disponível, aparece um cartão discreto no **Início**, as notas da versão em texto simples nos **Ajustes** e um aviso único na bandeja do sistema.
+- Ao clicar para atualizar (como administrador), o arquivo de instalação é baixado para uma pasta protegida (acesso apenas de Administradores e SYSTEM), tem o código **SHA-256** oficial do release conferido antes de abrir e só inicia a instalação após o seu clique.
+- **Privacidade:** nenhum dado seu é enviado. A única conexão com a internet é a consulta de versão nova no GitHub.
+
 ## [1.7.1] — Em preparação
 ### Corrigido
 - Corrige o instalador que não instalava: erro 2613.

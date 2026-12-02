@@ -10,6 +10,12 @@ public partial class PaginaAjustes : UserControl
 {
     public bool Carregada { get; private set; }
     private bool _preparandoSemanal;
+    private ResultadoConsultaAtualizacao? _ultimoResultadoAtualizacao;
+    private bool _consultandoAtualizacao;
+    private bool _atualizando;
+    private CancellationTokenSource? _ctsAtualizacao;
+
+    public event Action<ResultadoConsultaAtualizacao?>? ResultadoAtualizacaoMudou;
 
     internal static bool AlvoAjudaPermitido(string? alvo) => alvo is
         "https://github.com/nilknarfsam" or
@@ -20,6 +26,68 @@ public partial class PaginaAjustes : UserControl
     public PaginaAjustes() => InitializeComponent();
 
     internal void SelecionarAbaSobreAjuda() => AbasAjustes.SelectedItem = AbaSobreAjuda;
+
+    internal void SelecionarSecaoAtualizacoes()
+    {
+        AbasAjustes.SelectedIndex = 0;
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(() =>
+        {
+            if (IsVisible) CartaoAtualizacoes.BringIntoView();
+        }));
+    }
+
+    public void AplicarResultadoConsulta(ResultadoConsultaAtualizacao? resultado)
+    {
+        _ultimoResultadoAtualizacao = resultado;
+        if (_atualizando) return;
+
+        if (resultado == null)
+        {
+            TxtEstadoAtualizacao.Text = $"Versão atual: {Atualizador.FormatarVersao(Atualizador.VersaoInstalada())}.";
+            BtnAtualizarAgora.Visibility = Visibility.Collapsed;
+            TxtAvisoAdminAtualizacao.Visibility = Visibility.Collapsed;
+            TxtNotasAtualizacao.Text = "";
+            PainelNotasAtualizacao.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        TxtEstadoAtualizacao.Text = resultado.Mensagem;
+        if (resultado.Estado == EstadoConsultaAtualizacao.Disponivel)
+        {
+            var ehAdmin = Sistema.EhAdmin();
+            BtnAtualizarAgora.Visibility = Visibility.Visible;
+            BtnAtualizarAgora.IsEnabled = ehAdmin && !_consultandoAtualizacao;
+            TxtAvisoAdminAtualizacao.Visibility = ehAdmin ? Visibility.Collapsed : Visibility.Visible;
+            if (!string.IsNullOrWhiteSpace(resultado.Notas))
+            {
+                TxtNotasAtualizacao.Text = resultado.Notas;
+                PainelNotasAtualizacao.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                TxtNotasAtualizacao.Text = "";
+                PainelNotasAtualizacao.Visibility = Visibility.Collapsed;
+            }
+        }
+        else
+        {
+            BtnAtualizarAgora.Visibility = Visibility.Collapsed;
+            TxtAvisoAdminAtualizacao.Visibility = Visibility.Collapsed;
+            TxtNotasAtualizacao.Text = "";
+            PainelNotasAtualizacao.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    internal void CancelarAtualizacao()
+    {
+        try
+        {
+            _ctsAtualizacao?.Cancel();
+            _ctsAtualizacao?.Dispose();
+            _ctsAtualizacao = null;
+        }
+        catch { }
+    }
 
     public async Task Carregar()
     {
@@ -38,6 +106,8 @@ public partial class PaginaAjustes : UserControl
         MostrarInicializacao(await Task.Run(TarefaInicializacao.EstaLigada));
         ChkBandeja.IsChecked = Configuracoes.Atual.FecharParaBandeja;
         ChkAvisos.IsChecked = Configuracoes.Atual.AvisosDeRotina;
+        ChkProcurarAtualizacoes.IsChecked = Configuracoes.Atual.ProcurarAtualizacoes;
+        if (!_atualizando) AplicarResultadoConsulta(_ultimoResultadoAtualizacao);
         TxtDiario.Text = $"{await Task.Run(() => Diario.Ler(30).Count)} entrada(s) nos últimos 30 dias.";
         TxtVersao.Text = $"Versão {Versao}";
         TxtExecutavel.Text = Environment.ProcessPath;
@@ -92,6 +162,123 @@ public partial class PaginaAjustes : UserControl
     {
         Configuracoes.Atual.AvisosDeRotina = ChkAvisos.IsChecked == true;
         Configuracoes.Atual.Salvar();
+    }
+
+    private async void ProcurarAtualizacoes_Click(object sender, RoutedEventArgs e)
+    {
+        Configuracoes.Atual.ProcurarAtualizacoes = ChkProcurarAtualizacoes.IsChecked == true;
+        await Task.Run(Configuracoes.Atual.Salvar);
+    }
+
+    private async void ProcurarAtualizacaoAgora_Click(object sender, RoutedEventArgs e)
+    {
+        if (_consultandoAtualizacao || _atualizando) return;
+        _consultandoAtualizacao = true;
+        try
+        {
+            BtnProcurarAtualizacao.IsEnabled = false;
+            if (BtnAtualizarAgora.Visibility == Visibility.Visible) BtnAtualizarAgora.IsEnabled = false;
+            TxtEstadoAtualizacao.Text = "Procurando atualizações...";
+
+            CancelarAtualizacao();
+            _ctsAtualizacao = new CancellationTokenSource();
+            var ct = _ctsAtualizacao.Token;
+
+            var resultado = await Atualizador.ConsultarAsync(ct);
+            if (ct.IsCancellationRequested) return;
+
+            if (resultado.Estado is EstadoConsultaAtualizacao.SemNovidade or EstadoConsultaAtualizacao.Disponivel)
+            {
+                Configuracoes.Atual.UltimaConsultaAtualizacao = DateTime.Now;
+                await Task.Run(Configuracoes.Atual.Salvar);
+            }
+
+            AplicarResultadoConsulta(resultado);
+            ResultadoAtualizacaoMudou?.Invoke(resultado);
+        }
+        catch (Exception ex)
+        {
+            Diario.Registrar("atualizacao", $"Falha ao procurar atualizações: {ex.Message}");
+            TxtEstadoAtualizacao.Text = "Não foi possível procurar atualizações agora. Tente novamente.";
+        }
+        finally
+        {
+            _consultandoAtualizacao = false;
+            BtnProcurarAtualizacao.IsEnabled = true;
+            if (_ultimoResultadoAtualizacao?.Estado == EstadoConsultaAtualizacao.Disponivel)
+                BtnAtualizarAgora.IsEnabled = Sistema.EhAdmin();
+        }
+    }
+
+    private async void AtualizarAgora_Click(object sender, RoutedEventArgs e)
+    {
+        if (_atualizando || _consultandoAtualizacao) return;
+        if (_ultimoResultadoAtualizacao is not { Estado: EstadoConsultaAtualizacao.Disponivel } resultado) return;
+
+        _atualizando = true;
+        var instalacaoIniciada = false;
+        var baixando = true;
+        try
+        {
+            BtnProcurarAtualizacao.IsEnabled = false;
+            BtnAtualizarAgora.IsEnabled = false;
+            BarraProgressoAtualizacao.Value = 0;
+            BarraProgressoAtualizacao.Visibility = Visibility.Visible;
+            TxtProgressoAtualizacao.Text = "Baixando e conferindo... 0%";
+            TxtProgressoAtualizacao.Visibility = Visibility.Visible;
+
+            CancelarAtualizacao();
+            _ctsAtualizacao = new CancellationTokenSource();
+            var ct = _ctsAtualizacao.Token;
+            var progresso = new Progress<double>(p =>
+            {
+                if (ct.IsCancellationRequested || !_atualizando || !baixando) return;
+                BarraProgressoAtualizacao.Value = p;
+                TxtProgressoAtualizacao.Text = $"Baixando e conferindo... {p:0}%";
+            });
+
+            var download = await Atualizador.BaixarEConferirAsync(resultado, progresso, ct);
+            baixando = false;
+            if (ct.IsCancellationRequested) return;
+            if (!download.Sucesso || download.CaminhoMsi == null || download.Sha256Esperado == null || download.VersaoNova == null)
+            {
+                TxtEstadoAtualizacao.Text = download.Mensagem;
+                return;
+            }
+
+            TxtProgressoAtualizacao.Text = "Iniciando instalador...";
+            var inst = await Task.Run(() => Atualizador.Instalar(download.CaminhoMsi, download.Sha256Esperado, download.VersaoNova));
+            instalacaoIniciada = inst.Iniciada;
+            if (instalacaoIniciada)
+            {
+                TxtEstadoAtualizacao.Text = "Instalador iniciado. O Sentinela será atualizado em instantes.";
+                TxtProgressoAtualizacao.Text = "Instalando atualização... O Sentinela vai fechar e abrir de novo. Se nada acontecer em alguns minutos, reabra o Sentinela.";
+                TxtProgressoAtualizacao.Visibility = Visibility.Visible;
+                return;
+            }
+
+            if (ct.IsCancellationRequested) return;
+            TxtEstadoAtualizacao.Text = inst.Mensagem;
+        }
+        catch (Exception ex)
+        {
+            Diario.Registrar("atualizacao", $"Falha ao atualizar: {ex.Message}");
+            if (!instalacaoIniciada)
+                TxtEstadoAtualizacao.Text = "Não foi possível atualizar agora. Tente novamente.";
+        }
+        finally
+        {
+            baixando = false;
+            BarraProgressoAtualizacao.Visibility = Visibility.Collapsed;
+            if (!instalacaoIniciada)
+            {
+                _atualizando = false;
+                TxtProgressoAtualizacao.Visibility = Visibility.Collapsed;
+                BtnProcurarAtualizacao.IsEnabled = true;
+                if (_ultimoResultadoAtualizacao?.Estado == EstadoConsultaAtualizacao.Disponivel)
+                    BtnAtualizarAgora.IsEnabled = Sistema.EhAdmin();
+            }
+        }
     }
 
     private void AbrirDiario_Click(object sender, RoutedEventArgs e) => Tentar(() =>

@@ -18,11 +18,15 @@ public partial class App : Application
     private VigiaInicializacao? _vigiaInicializacao;
     private bool _balaoInicializacao;
     private bool _balaoRelatorio;
+    private bool _balaoAtualizacao;
     private readonly DispatcherTimer _timerSemanal = new() { Interval = TimeSpan.FromMinutes(5) };
     private bool _checandoSemana;
     private DateTime? _semanaRelatorioDecidida;
     private System.Threading.Timer? _timerReinicio;
     private int _checandoReinicio;
+    private CancellationTokenSource? _ctsAtualizacao;
+    private System.Threading.Timer? _timerAtualizacao;
+    private int _consultandoAtualizacao;
     private CaixaDePedidos? _pedidos;
     private Pedido? _verificarPendente;
     private int _mostrarPendente;
@@ -30,7 +34,7 @@ public partial class App : Application
     private long _ultimoMostrar;
     private readonly DispatcherTimer _timerAvisos = new() { Interval = TimeSpan.FromSeconds(5) };
     private readonly System.Diagnostics.Stopwatch _desdeAviso = new();
-    private readonly List<(string Texto, bool Erro, bool Inicializacao, bool Relatorio)> _avisosPendentes = [];
+    private readonly List<(string Texto, bool Erro, bool Inicializacao, bool Relatorio, bool Atualizacao)> _avisosPendentes = [];
 
     /// <summary>Iniciado pelo Windows: fica só na bandeja, sem abrir a janela.</summary>
     public static bool IniciarNaBandeja { get; private set; }
@@ -156,6 +160,12 @@ public partial class App : Application
             };
             _vigiaInicializacao.Iniciar();
             _timerReinicio = new System.Threading.Timer(_ => ChecarReinicio(), null, TimeSpan.Zero, TimeSpan.FromHours(6));
+            _ctsAtualizacao = new CancellationTokenSource();
+            var tokenAtualizacao = _ctsAtualizacao.Token;
+            _ = IniciarConsultaAtualizacaoAutomaticaAsync(tokenAtualizacao);
+            _timerAtualizacao = new System.Threading.Timer(
+                _ => _ = ConsultarAtualizacaoAutomaticaAsync(tokenAtualizacao),
+                null, TimeSpan.FromHours(6), TimeSpan.FromHours(6));
             _timerSemanal.Tick += async (_, _) => await ChecarSemana();
             _timerSemanal.Start();
         }
@@ -308,6 +318,66 @@ public partial class App : Application
         catch { return null; }
     }
 
+    private async Task IniciarConsultaAtualizacaoAutomaticaAsync(CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(15), ct);
+            await ConsultarAtualizacaoAutomaticaAsync(ct);
+        }
+        catch { /* Cancelamento ou falha silenciosa na consulta automática. */ }
+    }
+
+    private async Task ConsultarAtualizacaoAutomaticaAsync(CancellationToken ct)
+    {
+        if (Saindo || CapturaArquivo != null || ct.IsCancellationRequested) return;
+        var config = Configuracoes.Atual;
+        if (!Atualizador.DeveConsultar(config.UltimaConsultaAtualizacao, DateTime.Now, config.ProcurarAtualizacoes)) return;
+        if (Interlocked.Exchange(ref _consultandoAtualizacao, 1) != 0) return;
+
+        try
+        {
+            var resultado = await Atualizador.ConsultarAsync(ct);
+            if (Saindo || ct.IsCancellationRequested) return;
+
+            if (resultado.Estado is EstadoConsultaAtualizacao.SemNovidade or EstadoConsultaAtualizacao.Disponivel)
+            {
+                config.UltimaConsultaAtualizacao = DateTime.Now;
+                await Task.Run(config.TentarSalvar);
+            }
+
+            if (resultado.Estado == EstadoConsultaAtualizacao.Erro) return;
+
+            if (resultado.Estado == EstadoConsultaAtualizacao.Disponivel && resultado.VersaoNova != null
+                && !Dispatcher.HasShutdownStarted)
+            {
+                _ = Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    try
+                    {
+                        if (Saindo) return;
+                        _janela?.MostrarAtualizacaoDisponivel(resultado);
+                        var versaoTexto = Atualizador.FormatarVersao(resultado.VersaoNova);
+                        if (!string.Equals(config.UltimaVersaoAvisada, versaoTexto, StringComparison.OrdinalIgnoreCase))
+                        {
+                            if (Avisar("Atualização do Sentinela", $"Versão {versaoTexto} disponível. Clique para ver nos Ajustes.", atualizacao: true))
+                            {
+                                config.UltimaVersaoAvisada = versaoTexto;
+                                _ = Task.Run(config.TentarSalvar);
+                            }
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Diario.Registrar("atualizacao", $"Falha ao exibir aviso de atualização: {ex.Message}");
+                    }
+                }));
+            }
+        }
+        catch { /* Consulta automática nunca interrompe o aplicativo. */ }
+        finally { Volatile.Write(ref _consultandoAtualizacao, 0); }
+    }
+
     private void CriarBandeja()
     {
         var menu = new WinForms.ContextMenuStrip();
@@ -339,6 +409,7 @@ public partial class App : Application
             MostrarJanela();
             if (_balaoRelatorio) _janela?.IrPara("historico");
             else if (_balaoInicializacao) _janela?.IrPara("inicializacao");
+            else if (_balaoAtualizacao) _janela?.IrParaAtualizacoes();
         };
     }
 
@@ -354,12 +425,12 @@ public partial class App : Application
         _janela.Activate();
     }
 
-    public bool Avisar(string titulo, string texto, bool erro = false, bool rotina = false, bool inicializacao = false, bool relatorio = false)
+    public bool Avisar(string titulo, string texto, bool erro = false, bool rotina = false, bool inicializacao = false, bool relatorio = false, bool atualizacao = false)
     {
         if (_bandeja == null || (rotina && !Configuracoes.Atual.AvisosDeRotina)) return false;
         if (_desdeAviso.IsRunning && _desdeAviso.Elapsed < TimeSpan.FromSeconds(5))
         {
-            _avisosPendentes.Add((texto, erro, inicializacao, relatorio));
+            _avisosPendentes.Add((texto, erro, inicializacao, relatorio, atualizacao));
             if (!_timerAvisos.IsEnabled)
             {
                 _timerAvisos.Interval = TimeSpan.FromSeconds(5) - _desdeAviso.Elapsed;
@@ -369,12 +440,13 @@ public partial class App : Application
         }
         if (_avisosPendentes.Count > 0)
         {
-            _avisosPendentes.Add((texto, erro, inicializacao, relatorio));
+            _avisosPendentes.Add((texto, erro, inicializacao, relatorio, atualizacao));
             MostrarAvisosPendentes();
             return true;
         }
         _balaoInicializacao = inicializacao;
         _balaoRelatorio = relatorio;
+        _balaoAtualizacao = atualizacao;
         _bandeja.ShowBalloonTip(5000, titulo, texto, erro ? WinForms.ToolTipIcon.Warning : WinForms.ToolTipIcon.Info);
         _desdeAviso.Restart();
         return true;
@@ -394,6 +466,7 @@ public partial class App : Application
         var erro = _avisosPendentes.Any(a => a.Erro);
         _balaoInicializacao = _avisosPendentes.Any(a => a.Inicializacao);
         _balaoRelatorio = _avisosPendentes.Any(a => a.Relatorio);
+        _balaoAtualizacao = _avisosPendentes.Any(a => a.Atualizacao);
         var texto = erro ? _avisosPendentes.First(a => a.Erro).Texto : _avisosPendentes[^1].Texto;
         if (texto.Length > 150) texto = texto[..149] + "…";
         var outros = _avisosPendentes.Count - 1;
@@ -509,8 +582,13 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        Saindo = true;
         _timerSemanal.Stop();
         _timerReinicio?.Dispose();
+        _timerAtualizacao?.Dispose();
+        _timerAtualizacao = null;
+        try { _ctsAtualizacao?.Cancel(); _ctsAtualizacao?.Dispose(); } catch { }
+        _ctsAtualizacao = null;
         _pedidos?.Dispose();
         _vigia?.Dispose();
         _vigiaInicializacao?.Dispose();

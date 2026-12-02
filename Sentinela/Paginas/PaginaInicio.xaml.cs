@@ -15,6 +15,21 @@ public partial class PaginaInicio : UserControl
     private void Seguranca_Click(object sender, RoutedEventArgs e) => PediuSeguranca?.Invoke();
     public event Action? PediuDesempenho;
     private void Desempenho_Click(object sender, RoutedEventArgs e) => PediuDesempenho?.Invoke();
+    public event Action? PediuAtualizacao;
+    private void VerAtualizacao_Click(object sender, RoutedEventArgs e) => PediuAtualizacao?.Invoke();
+
+    public void MostrarAtualizacao(ResultadoConsultaAtualizacao? resultado)
+    {
+        if (resultado is { Estado: EstadoConsultaAtualizacao.Disponivel, VersaoNova: not null })
+        {
+            TxtAtualizacaoTitulo.Text = $"Versão {Atualizador.FormatarVersao(resultado.VersaoNova)} disponível";
+            CartaoAtualizacao.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            CartaoAtualizacao.Visibility = Visibility.Collapsed;
+        }
+    }
     public void AtualizarCheckup()
     {
         var ultimoSeguranca = Sentinela.Servicos.Seguranca.Seguranca.Ultimo;
