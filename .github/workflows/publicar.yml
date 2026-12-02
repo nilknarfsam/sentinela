@@ -1,0 +1,207 @@
+# Publicar um release do Sentinela no GitHub.
+# Este workflow roda somente quando uma tag no formato v*.*.* é enviada
+# (incluindo tags com hífen para pre-release, como v1.7.0-teste).
+# Ele confere se a tag bate com a <Version> do Sentinela.csproj, compila o
+# projeto em Release, roda os testes, gera o instalador MSI, cria o arquivo
+# SHA256SUMS, extrai as notas da versão do CHANGELOG.md e publica o release.
+
+name: Publicar
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+# Permissão mínima: o job que compila só lê. Só o job "publicar", que não
+# compila nada, recebe permissão de escrita para criar o release.
+permissions:
+  contents: read
+
+jobs:
+  compilar:
+    runs-on: windows-latest
+    outputs:
+      versao: ${{ steps.versao.outputs.versao }}
+      prerelease: ${{ steps.versao.outputs.prerelease }}
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Conferir tag e versão do projeto
+        id: versao
+        shell: pwsh
+        env:
+          TAG_RELEASE: ${{ github.ref_name }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          $tag = $env:TAG_RELEASE
+          if ($tag -match '^v(\d+\.\d+\.\d+)(-[0-9A-Za-z._-]+)?$') {
+            $versaoTag = $Matches[1]
+          } else {
+            throw "Tag inválida: '$tag'. Use o formato vX.Y.Z ou vX.Y.Z-sufixo (por exemplo, v1.7.1 ou v1.7.1-teste)."
+          }
+          $ehPrerelease = $tag.Contains('-')
+
+          # Versão estável só sai de commit que já está na main.
+          if (-not $ehPrerelease) {
+            git merge-base --is-ancestor $env:GITHUB_SHA origin/main
+            if ($LASTEXITCODE -ne 0) {
+              throw "A tag '$tag' não aponta para um commit da main. Envie a main antes de criar a tag."
+            }
+          }
+
+          [xml]$csproj = Get-Content -LiteralPath 'Sentinela/Sentinela.csproj' -Raw -Encoding UTF8
+          $noVersao = $csproj.SelectSingleNode('//Project/PropertyGroup/Version')
+          $versaoCsproj = if ($null -ne $noVersao) { $noVersao.InnerText.Trim() } else { '' }
+          if ([string]::IsNullOrWhiteSpace($versaoCsproj)) {
+            throw "Não foi possível ler o elemento <Version> em Sentinela/Sentinela.csproj."
+          }
+
+          if ($versaoTag -ne $versaoCsproj) {
+            throw "A versão da tag ($versaoTag, da tag '$tag') não confere com a <Version> em Sentinela/Sentinela.csproj ($versaoCsproj)."
+          }
+
+          Write-Host "Tag '$tag' conferida com a versão $versaoCsproj do projeto."
+          $saida = "versao=$versaoCsproj`nprerelease=$($ehPrerelease.ToString().ToLowerInvariant())`n"
+          [IO.File]::AppendAllText($env:GITHUB_OUTPUT, $saida, [Text.UTF8Encoding]::new($false))
+
+      - name: Instalar o .NET 9 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Compilar (Release)
+        run: dotnet build Sentinela/Sentinela.csproj -c Release
+
+      - name: Rodar os testes
+        run: dotnet test Sentinela.Testes/Sentinela.Testes.csproj -c Release
+
+      - name: Gerar MSI (Release)
+        run: dotnet build Sentinela.Instalador/Sentinela.Instalador.wixproj -c Release
+
+      - name: Preparar MSI e gerar SHA256SUMS
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          $origemMsi = 'Sentinela.Instalador/bin/x64/Release/Sentinela.Instalador.msi'
+          if (-not (Test-Path -LiteralPath $origemMsi -PathType Leaf)) {
+            throw "Instalador MSI não encontrado em '$origemMsi'."
+          }
+
+          $pastaSaida = Join-Path (Get-Location).Path 'saida'
+          New-Item -ItemType Directory -Path $pastaSaida -Force | Out-Null
+
+          $destinoMsi = Join-Path $pastaSaida 'Sentinela.Instalador.msi'
+          Copy-Item -LiteralPath $origemMsi -Destination $destinoMsi -Force
+
+          $hash = (Get-FileHash -LiteralPath $destinoMsi -Algorithm SHA256).Hash.ToLowerInvariant()
+          $conteudoHash = "$hash  Sentinela.Instalador.msi`n"
+          $caminhoHash = Join-Path $pastaSaida 'SHA256SUMS'
+          [IO.File]::WriteAllText($caminhoHash, $conteudoHash, [Text.UTF8Encoding]::new($false))
+
+          Write-Host "SHA256SUMS gerado: $hash  Sentinela.Instalador.msi"
+
+      - name: Extrair notas do CHANGELOG.md
+        shell: pwsh
+        env:
+          VERSAO_RELEASE: ${{ steps.versao.outputs.versao }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          $versao = $env:VERSAO_RELEASE
+          $cabecalhoEsperado = "## [$versao]"
+          $linhas = Get-Content -LiteralPath 'CHANGELOG.md' -Encoding UTF8
+
+          $encontrou = $false
+          $coletadas = [System.Collections.Generic.List[string]]::new()
+
+          foreach ($linha in $linhas) {
+            if (-not $encontrou) {
+              if ($linha.StartsWith($cabecalhoEsperado, [StringComparison]::Ordinal)) {
+                $encontrou = $true
+              }
+              continue
+            }
+
+            if ($linha.StartsWith('## [', [StringComparison]::Ordinal)) {
+              break
+            }
+
+            $coletadas.Add($linha)
+          }
+
+          if (-not $encontrou) {
+            throw "Seção '$cabecalhoEsperado' não encontrada em CHANGELOG.md."
+          }
+
+          $notas = ($coletadas -join "`n").Trim()
+          if ([string]::IsNullOrWhiteSpace($notas)) {
+            throw "A seção '$cabecalhoEsperado' em CHANGELOG.md está vazia."
+          }
+
+          $pastaSaida = Join-Path (Get-Location).Path 'saida'
+          New-Item -ItemType Directory -Path $pastaSaida -Force | Out-Null
+
+          $caminhoNotas = Join-Path $pastaSaida 'notas.md'
+          [IO.File]::WriteAllText($caminhoNotas, "$notas`n", [Text.UTF8Encoding]::new($false))
+
+          Write-Host "Notas da versão $versao extraídas com sucesso."
+
+      - name: Guardar MSI, SHA256SUMS e notas para o próximo job
+        uses: actions/upload-artifact@v4
+        with:
+          name: saida-release
+          path: saida/
+          if-no-files-found: error
+
+  publicar:
+    needs: compilar
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Baixar MSI, SHA256SUMS e notas
+        uses: actions/download-artifact@v4
+        with:
+          name: saida-release
+          path: saida
+
+      - name: Criar release no GitHub
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG_RELEASE: ${{ github.ref_name }}
+          VERSAO_RELEASE: ${{ needs.compilar.outputs.versao }}
+          EH_PRERELEASE: ${{ needs.compilar.outputs.prerelease }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          $tag = $env:TAG_RELEASE
+          $versao = $env:VERSAO_RELEASE
+          $ehPrerelease = $env:EH_PRERELEASE -eq 'true'
+
+          $argumentos = @(
+            'release', 'create', $tag,
+            'saida/Sentinela.Instalador.msi',
+            'saida/SHA256SUMS',
+            '--title', "Sentinela $versao",
+            '--notes-file', 'saida/notas.md',
+            '--verify-tag'
+          )
+
+          if ($ehPrerelease) {
+            $argumentos += '--prerelease'
+          } else {
+            $argumentos += '--latest'
+          }
+
+          & gh @argumentos
+          if ($LASTEXITCODE -ne 0) {
+            throw "Falha ao criar o release '$tag' no GitHub (código de saída $LASTEXITCODE)."
+          }
