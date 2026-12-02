@@ -170,6 +170,8 @@ Workflow novo `.github/workflows/publicar.yml`:
 - **Aceite:** um release de teste (`v1.7.0-teste`, *pre-release*) aparece com o
   MSI e o `SHA256SUMS`. Depois o Franklin apaga o release e a tag de teste.
 
+Feito em 02/12/2026: workflow publicar.yml (falta o aceite com tag de teste)
+
 ## 8.5 Sistema de atualização dentro do app
 Siga **todas** as regras da seção 6 do `AGENTS.md`. Resumo técnico:
 - Consulta: `GET https://api.github.com/repos/nilknarfsam/sentinela/releases/latest`.
